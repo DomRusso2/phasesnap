@@ -99,7 +99,6 @@ git clone https://github.com/ScrollPrize/villa                          # WSM v3
 hf download scrollprize/winding_surface_model_v3 --local-dir wsm_v3      # weights (not redistributed here)
 python phasesnap_dryrun.py --inventory inventory_27.json --out OUT       # CPU check of every segment
 python phasesnap_run.py all --inventory inventory_27.json --out OUT --villa villa --wsm-ckpt wsm_v3/winding_surface_model_v3.pt
-python phasesnap_place.py --run OUT                                      # labels on the inked face (CPU)
 python merge_volume_labels.py --run OUT --scroll PHerc0139 --out OUT/PHerc0139_labels3d_merged.zarr
 ```
 

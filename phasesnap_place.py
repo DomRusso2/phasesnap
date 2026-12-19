@@ -1,6 +1,6 @@
 """Write the 3D ink labels of finished PhaseSnap segments on the INKED (inner, recto) face of the sheet. CPU only.
 
-phasesnap_run.py puts every node on the sheet's phase level, the middle of the sheet. Ink sits on the face towards the scroll
+phasesnap_run.py calls this by itself at the end. It puts every node on the sheet's phase level, the middle of the sheet. Ink sits on the face towards the scroll
 centre. In the CT that face (half brightness) lies 1 to 2 voxels from the middle on all 27 released segments. Here:
   1. the inner side of a segment comes from the mesh geometry (centre of curvature), never from the ink; only a piece too flat
      for that is searched on both sides;
@@ -9,7 +9,7 @@ centre. In the CT that face (half brightness) lies 1 to 2 voxels from the middle
      the CT is at the bottom of the air gap;
   3. ink and same-sheet background are written at depth -1 .. +1 around it; air-gap background keeps 1 voxel distance from them.
 
-The labels of phasesnap_run.py are kept as labels3d_sheet.zarr, the final ones are labels3d.zarr.
+The final labels are labels3d.zarr; labels3d_sheet.zarr (middle of the sheet) is the intermediate input, not for training.
 
   python phasesnap_place.py --run OUT [--scroll PHercParis4] [--workers 4]
 """
@@ -124,11 +124,9 @@ def place(job):
     return dict(scroll=r["scroll"], seg=r["seg"], voxels=counts, old_voxels=r["labels_v1.0"]["voxels"], gap_before=n_old, ink_gap_conflicts=both, seconds=round(time.perf_counter() - t0, 1), **info)
 
 
-def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--run", required=True); ap.add_argument("--scroll", default=""); ap.add_argument("--segment", default="")
-    ap.add_argument("--workers", type=int, default=4); ap.add_argument("--plan-only", action="store_true")
-    a = ap.parse_args()
-    ds = sorted(p.parent for p in Path(a.run).glob("PHerc*/*/DONE")); reps = [json.loads((d / "report.json").read_text(encoding="utf-8")) for d in ds]
+def place_all(run, scroll="", segment="", workers=4, plan_only=False):
+    """Final labels for every finished segment of a run folder (the depth of a scroll uses all its finished segments)."""
+    ds = sorted(p.parent for p in Path(run).glob("PHerc*/*/DONE")); reps = [json.loads((d / "report.json").read_text(encoding="utf-8")) for d in ds]
     geo = []
     for d in ds:
         z, y, x = read_mesh(next(d.glob("*_phasesnap.tifxyz"))); geo.append(inner_sign(z, y, x, (tifffile.imread(str(d / "qc_ok.tif")) > 0) & (x > 0)))
@@ -137,16 +135,24 @@ def main():
         sg, k = dep[i]; how = "curvature" if geo[i][0] else "ink contrast (flat piece)"
         print(f"{reps[i]['scroll']:<12}{reps[i]['seg'][:24]:<26} inner {'+' if sg > 0 else '-'}n by {how} ({100 * geo[i][1]:.0f}%, miss {geo[i][2]:.2f})  depth {k}  old band {reps[i].get('labels_v1.0', reps[i])['ink_band']}"
               "  AUC by depth " + " ".join(f"{q:.3f}" for q in ink_curve(reps[i], sg)), flush=True)
-        if a.scroll in reps[i]["scroll"] and a.segment in reps[i]["seg"]:
+        if not (d / "input/inklabels.zarr").exists():          # run with --drop-inputs earlier: its labels are final already
+            print("  inputs removed, final labels kept as they are", flush=True); continue
+        if scroll in reps[i]["scroll"] and segment in reps[i]["seg"]:
             jobs.append((str(d), sg, k, how))
-    if a.plan_only:
+    if plan_only:
         return
     jobs.sort(key=lambda j: -next(r["labelled_nodes_used"] for d, r in zip(ds, reps) if str(d) == j[0]))
-    with ProcessPoolExecutor(a.workers) as ex:
+    with ProcessPoolExecutor(workers) as ex:
         res = []
         for q in ex.map(place, jobs):
             res.append(q); print(json.dumps(q), flush=True)
-    (Path(a.run) / "PLACE.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+    (Path(run) / "PLACE.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("--run", required=True); ap.add_argument("--scroll", default=""); ap.add_argument("--segment", default="")
+    ap.add_argument("--workers", type=int, default=4); ap.add_argument("--plan-only", action="store_true"); a = ap.parse_args()
+    place_all(a.run, a.scroll, a.segment, a.workers, a.plan_only)
 
 
 if __name__ == "__main__":

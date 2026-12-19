@@ -2,7 +2,9 @@
 
   python phasesnap_run.py segment --scroll PHerc0814 --segment 20260226000000-46527_2um_try2 --out OUT
   python phasesnap_run.py all --inventory inventory.json --out OUT            (skips segments with a DONE marker)
-  then: python phasesnap_place.py --run OUT       (writes the final labels on the inked face of the sheet)
+
+When the GPU part is done, phasesnap_place.py runs by itself and writes the final labels (labels3d.zarr) on the inked face of the
+sheet. labels3d_sheet.zarr is only its intermediate input (labels at the middle of the sheet): do not train on it.
 
 Needs: torch + CUDA, the villa repo (VILLA, for the WSM v3 model code), the WSM v3 checkpoint (WSM_CKPT,
 huggingface.co/scrollprize/winding_surface_model_v3), numpy scipy tifffile zarr numcodecs pillow.
@@ -25,7 +27,7 @@ import phasesnap_core as C
 
 HERE = Path(__file__).resolve().parent
 TARGET_UM = 9.3                # read the pyramid level closest to ~9 um (WSM's scale): 2 for the 2.2-2.4 um scans, 0 for 8-9 um
-BAND_T_MAX, BAND_AUC_MIN = 1, 0.55   # ink band centre searched in |t| <= 1 (band always contains the sheet), min CT-only AUC
+BAND_T_MAX, BAND_AUC_MIN = 1, 0.55   # band of the intermediate sheet-centre labels; the final ink depth is set in phasesnap_place.py
 MIN_SPECK_PX = 400             # label hygiene: ink / background islands smaller than this (full canvas px) -> ignore
 DS = 4                         # node-level label work on a 4x reduced canvas (canvases reach 5.6 Gpx)
 BLOCK = 2048                   # canvas rows per read block
@@ -49,7 +51,7 @@ def hygiene(ink: np.ndarray, sup: np.ndarray, min_px: int):
 
 
 # ------------------------------------------------------------------------------------------------- one segment
-def run_segment(scroll: str, seg: str, out_root: Path, model, keep_inputs: bool = True) -> dict:
+def run_segment(scroll: str, seg: str, out_root: Path, model) -> dict:
     import zarr
     t_start = time.perf_counter()
     info = C.resolve_segment(scroll, seg)
@@ -185,7 +187,7 @@ def run_segment(scroll: str, seg: str, out_root: Path, model, keep_inputs: bool 
             m = ((gb >> k) & 1) > 0
             if m.any():
                 S.add(np.round(p[m] + t * nn[m]).astype(np.int64), 4)
-    counts = S.write(d / "labels3d.zarr", {"phasesnap": {k: report[k] for k in ("scroll", "seg", "volume", "label_set", "label_date", "ink_band", "level")},
+    counts = S.write(d / "labels3d_sheet.zarr", {"phasesnap": {k: report[k] for k in ("scroll", "seg", "volume", "label_set", "label_date", "ink_band", "level")},
                                             "frame": info["volume_url"] + f"/{level}"})
     report["voxels"] = counts
     # ---- QC card: CT at the surface (node level) original vs PhaseSnap, ink outline
@@ -204,8 +206,6 @@ def run_segment(scroll: str, seg: str, out_root: Path, model, keep_inputs: bool 
         report["card_error"] = repr(e)
     report["seconds"] = round(time.perf_counter() - t_start, 1)
     (d / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
-    if not keep_inputs:
-        shutil.rmtree(inp, ignore_errors=True)
     (d / "DONE").write_text(time.strftime("%Y-%m-%d %H:%M:%S"))
     print(f"[{seg}] DONE {report['seconds']} s | gap {report['labels_in_gap']} | ink AUC best {np.nanmax(a1) if np.isfinite(a1).any() else None} "
           f"| coverage {report['coverage_labelled_px']} | voxels {counts}", flush=True)
@@ -244,22 +244,27 @@ def main():
         model = C.load_wsm(a.wsm_ckpt, a.villa, str(HERE / "vc_reader_stub"), GPU_DEVICE)
         todo = ([{"scroll": a.scroll, "seg": a.segment}] if a.cmd == "segment"
                 else json.loads(Path(a.inventory).read_text(encoding="utf-8")))
-        summary = []
         for item in todo:
             d = out / item["scroll"] / item["seg"]
             if (d / "DONE").exists():
                 print(f"[{item['seg']}] done before, skip", flush=True)
-                summary.append(json.loads((d / "report.json").read_text(encoding="utf-8"))); continue
+                continue
             try:
-                summary.append(run_segment(item["scroll"], item["seg"], out, model, keep_inputs=not a.drop_inputs))
+                run_segment(item["scroll"], item["seg"], out, model)
             except Exception:
                 d.mkdir(parents=True, exist_ok=True)
                 (d / "ERROR.txt").write_text(traceback.format_exc(), encoding="utf-8")
                 print(f"[{item['seg']}] ERROR (see ERROR.txt), continuing", flush=True)
-        (out / "SUMMARY.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     finally:
         if lock:
             lock.unlink(missing_ok=True)
+    from phasesnap_place import place_all                      # final labels on the inked face, all finished segments of OUT (CPU)
+    place_all(out)
+    summary = [json.loads((out / i["scroll"] / i["seg"] / "report.json").read_text(encoding="utf-8")) for i in todo if (out / i["scroll"] / i["seg"] / "DONE").exists()]
+    (out / "SUMMARY.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    if a.drop_inputs:
+        for i in todo:
+            shutil.rmtree(out / i["scroll"] / i["seg"] / "input", ignore_errors=True)
 
 
 if __name__ == "__main__":

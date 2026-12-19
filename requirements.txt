@@ -2,7 +2,7 @@ torch>=2.4          # CUDA build; bf16 inference
 numpy
 scipy
 tifffile
-zarr>=2.18
+zarr>=3.0            # the team label canvases are zarr v3
 numcodecs
 pillow
 # plus the ScrollPrize/villa repository (WSM v3 model code: vesuvius/src + dinovol), passed with --villa

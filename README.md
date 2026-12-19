@@ -1,6 +1,6 @@
 # PhaseSnap: Ready-to-Train 3D Ink Labels, Snapped to Their Winding
 
-**The best ready-to-train kit of 3D ink labels right now.** All **27 ink-labelled segments** of the open-data bucket (6 scrolls, 123.6 cm² of labelled papyrus, about 550 million labelled voxels), snapped onto their own winding in 3D with the phase field of the [Winding Surface Model v3](https://huggingface.co/scrollprize/winding_surface_model_v3).
+**A ready-to-train kit of 3D ink labels for all 27 ink-labelled segments of the open-data bucket** (6 scrolls, 123.6 cm² of labelled papyrus, about 550 million labelled voxels), snapped onto their own winding in 3D with the phase field of the [Winding Surface Model v3](https://huggingface.co/scrollprize/winding_surface_model_v3).
 
 Ink labels are drawn in 2D and reach the volume through segment meshes that do not always follow the sheet. Measured in the CT on the same labels, **38.6%** sit in the dark air gap between windings on the team meshes and **15.4%** on PhaseSnap: **2.5x fewer labels in the air.**
 
@@ -13,7 +13,7 @@ Ink labels are drawn in 2D and reach the volume through segment meshes that do n
 ## Why PhaseSnap
 
 - **Labels on the papyrus, not in the air.** 38.6% -> **15.4%** of the label points in the air gap, better on **27 of 27** segments. A label floating in the air is a label on air, not on ink.
-- **One label, one winding.** Each label is assigned to its winding by the winding model and written on that winding's level set, ready for losses pooled within the winding.
+- **One label, one winding.** Each kept label is assigned to its winding by the winding model and written on that winding's level set, ready for losses pooled within the winding.
 - **Built for 3D ink models.** Every voxel is **ink**, **sure background on the sheet**, **sure background in the air gap** (dense negatives right next to the letters) or **ignore**. One merged volume per scroll plus a PyTorch loader: train on day one.
 - **A clean baseline.** Each label canvas is checked against its mesh at the correct scale, the 2D-to-3D mapping follows the sheet instead of interpolating across the gap, and ambiguous labels (sheet switches, half-way points, specks, conflicts) are trimmed to ignore. Nothing is flipped.
 - **Drop-in meshes.** PhaseSnap surfaces keep the exact grid of the team meshes: every existing label canvas, renderer and VC3D workflow keeps working.

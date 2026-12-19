@@ -4,7 +4,7 @@
 
 Ink labels are drawn in 2D and reach the volume through segment meshes that do not always follow the sheet. Measured in the CT on the same labels, **38.6%** sit in the dark air gap between windings on the team meshes and **15.4%** on PhaseSnap: **2.5x fewer labels in the air.**
 
-**3D labels (CC BY-NC 4.0):** [huggingface.co/datasets/domenicor046/phasesnap](https://huggingface.co/datasets/domenicor046/phasesnap) · **Code (MIT):** this repository · **3D Ink Prize compatible**
+**Dataset:** [huggingface.co/datasets/domenicor046/phasesnap](https://huggingface.co/datasets/domenicor046/phasesnap) · **Code (MIT):** this repository · **3D Ink Prize compatible**
 
 ![A raw CT slice across the wraps of PHerc. 0841. Red: the team mesh, in the air gap. Green: PhaseSnap, on the papyrus.](figures/winding.png)
 

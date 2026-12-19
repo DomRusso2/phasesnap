@@ -106,4 +106,6 @@ python merge_volume_labels.py --run OUT --scroll PHerc0139 --out OUT/PHerc0139_l
 
 ## Credits and license
 
+Author: Domenico Russo.
+
 Phase field and Q tensor: Winding Surface Model v3 by sean and the Vesuvius Challenge team. Ink labels and scans: Vesuvius Challenge open data. Code: MIT. 3D labels and meshes: CC BY-NC 4.0, like the labels they are built from.

@@ -2,6 +2,7 @@
 
   python phasesnap_run.py segment --scroll PHerc0814 --segment 20260226000000-46527_2um_try2 --out OUT
   python phasesnap_run.py all --inventory inventory.json --out OUT            (skips segments with a DONE marker)
+  then: python phasesnap_place.py --run OUT       (writes the final labels on the inked face of the sheet)
 
 Needs: torch + CUDA, the villa repo (VILLA, for the WSM v3 model code), the WSM v3 checkpoint (WSM_CKPT,
 huggingface.co/scrollprize/winding_surface_model_v3), numpy scipy tifffile zarr numcodecs pillow.

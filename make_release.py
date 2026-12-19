@@ -14,9 +14,9 @@ SHORT = {"PHerc0139": "PHerc. 0139", "PHerc0841": "PHerc. 0841", "PHerc0814": "P
          "PHerc1667": "PHerc. 1667", "PHercParis4": "PHerc. Paris 4"}
 
 
-def best_near(aucs, tmax=3):
-    a = np.array(aucs[8 - tmax:8 + tmax + 1], float)
-    return float(np.nanmax(a)) if np.isfinite(a).any() else float("nan")
+def auc_at(aucs, t=0):
+    """CT-only ink AUC at offset t, the depth a label is really written at (never the best offset nearby)."""
+    return float(aucs[len(aucs) // 2 + t])
 
 
 def main():
@@ -35,8 +35,8 @@ def main():
         rows.append(dict(scroll=it["scroll"], seg=it["seg"], sup_cm2=it["sup_cm2"], n=r["labelled_nodes_used"],
                          gap0=r["labels_in_gap"]["original"], gap1=r["labels_in_gap"]["phasesnap"],
                          ct0=r["mean_ct_at_surface"]["original"], ct1=r["mean_ct_at_surface"]["phasesnap"],
-                         auc0=best_near(r["ct_only_ink_auc_by_t"]["original"]), auc1=best_near(r["ct_only_ink_auc_by_t"]["phasesnap"]),
-                         band=r["ink_band"], band_data=r["ink_band_from_data"], cov=r["coverage_labelled_px"],
+                         auc0=auc_at(r["ct_only_ink_auc_by_t"]["original"]), auc1=auc_at(r["ct_only_ink_auc_by_t"]["phasesnap"], sum(r["ink_band"]) // 2),
+                         band=r["ink_band"], depth=r["ink_depth"], cov=r["coverage_labelled_px"],
                          ok=r["nodes_ok"], sw=r["nodes_switched"], move=r["move_median_vox"], vox=r["voxels"], tiles=r["tiles"],
                          sec=r["seconds"], hyg=r["hygiene"]))
     W = lambda key, rs: float(np.average([x[key] for x in rs], weights=[x["n"] for x in rs]))
@@ -68,12 +68,12 @@ def main():
                   f"{s['ink_vox'] / 1e6:.1f}M / {s['bg_vox'] / 1e6:.1f}M / {s['air_vox'] / 1e6:.1f}M |")
     md.append(f"| **All** | **{tot['segs']}** | **{tot['sup_cm2']} cm²** | **{pct(tot['gap0'])} -> {pct(tot['gap1'])}** | {pct(tot['cov'])} | "
               f"{tot['ink_vox'] / 1e6:.1f}M / {tot['bg_vox'] / 1e6:.1f}M / {tot['air_vox'] / 1e6:.1f}M |")
-    seg_md = ["| Scroll | Segment | Labelled | In the gap (team -> PhaseSnap) | Bright scan at the surface | CT-only ink AUC (team -> PhaseSnap) | Ink band | Kept | Nodes switched |",
+    seg_md = ["| Scroll | Segment | Labelled | In the gap (team -> PhaseSnap) | Bright scan at the surface | CT-only ink AUC at the label (team mesh -> PhaseSnap) | Label depth | Kept | Nodes switched |",
               "|---|---|---|---|---|---|---|---|---|"]
     for x in rows:
         auc = f"{x['auc0']:.3f} -> {x['auc1']:.3f}" if np.isfinite(x["auc0"]) and np.isfinite(x["auc1"]) else "n/a"
         seg_md.append(f"| {SHORT[x['scroll']]} | {x['seg']} | {x['sup_cm2']} cm² | {pct(x['gap0'])} -> {pct(x['gap1'])} | {x['ct0']} -> {x['ct1']} | "
-                      f"{auc} | {x['band'][0]:+d}..{x['band'][1]:+d}{'' if x['band_data'] else ' (default)'} | {pct(x['cov'])} | {pct(x['sw'])} |")
+                      f"{auc} | {x['depth']} | {pct(x['cov'])} | {pct(x['sw'])} |")
     res = "## Per scroll\n\n" + "\n".join(md) + "\n\n## Per segment\n\n" + "\n".join(seg_md) + "\n"
     out = Path(a.out)
     (out / "RESULTS.md").write_text("# PhaseSnap results (generated from the run's report.json files)\n\n" + res, encoding="utf-8")

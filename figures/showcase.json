@@ -1,0 +1,31 @@
+{
+ "winding": {
+  "scroll": "PHerc0841",
+  "seg": "20260220213127-w00",
+  "row": 410,
+  "col0": 572,
+  "col1": 602,
+  "slice_vox": [
+   148.3,
+   28
+  ]
+ },
+ "winding_score_ct_green_minus_red": 95.5,
+ "winding_mean_move_vox": 4.93,
+ "surface": [
+  {
+   "scroll": "PHerc0139",
+   "seg": "20260317000000-w035_2026031718",
+   "block_r0": 120,
+   "block_c0": 210,
+   "size_nodes": 120
+  },
+  {
+   "scroll": "PHercParis4",
+   "seg": "20231031143852",
+   "block_r0": 1360,
+   "block_c0": 1040,
+   "size_nodes": 160
+  }
+ ]
+}

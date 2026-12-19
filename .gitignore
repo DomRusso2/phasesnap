@@ -1,0 +1,9 @@
+OUT/
+out/
+*.pt
+__pycache__/
+SUBMISSION.md
+SUBMISSION.template.md
+HF_CARD.template.md
+HF_CARD.md
+README.template.md
